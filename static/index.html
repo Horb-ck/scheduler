@@ -1,0 +1,776 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>任务调度系统 - 看板</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f0f2f5; color: #333; }
+        .header { background: #1a1a2e; color: #fff; padding: 16px 24px; display: flex; justify-content: space-between; align-items: center; }
+        .header h1 { font-size: 20px; font-weight: 600; }
+        .header .actions { display: flex; gap: 12px; align-items: center; }
+        .btn { padding: 8px 16px; border: none; border-radius: 6px; cursor: pointer; font-size: 14px; font-weight: 500; transition: all .2s; }
+        .btn-primary { background: #4361ee; color: #fff; }
+        .btn-primary:hover { background: #3a56d4; }
+        .btn-danger { background: #e74c3c; color: #fff; }
+        .btn-danger:hover { background: #c0392b; }
+        .btn-warning { background: #f39c12; color: #fff; }
+        .btn-warning:hover { background: #d68910; }
+        .btn-success { background: #27ae60; color: #fff; }
+        .btn-success:hover { background: #219a52; }
+        .btn-sm { padding: 4px 10px; font-size: 12px; }
+        .btn-outline { background: transparent; border: 1px solid #ddd; color: #666; }
+        .btn-outline:hover { border-color: #4361ee; color: #4361ee; }
+
+        /* ── 全局布局 ─── */
+        .stats-bar { background: #f0f2f5; padding: 24px 24px 0 24px; }
+        .stats-bar .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; max-width: 1400px; margin: 0 auto; }
+        .layout { display: flex; max-width: 1400px; margin: 24px auto 0; padding: 0 24px 24px; gap: 0; }
+
+        /* ── 侧边导航栏 ─── */
+        .sidebar { width: 200px; flex-shrink: 0; margin-right: 20px; }
+        .sidebar-nav { background: #fff; border-radius: 10px; box-shadow: 0 1px 3px rgba(0,0,0,.08); overflow: hidden; }
+        .sidebar-nav .nav-title { padding: 16px 20px 12px; font-size: 12px; color: #999; text-transform: uppercase; letter-spacing: 1px; font-weight: 600; }
+        .nav-item { display: flex; align-items: center; gap: 10px; padding: 12px 20px; cursor: pointer; font-size: 14px; color: #555; transition: all .2s; border-left: 3px solid transparent; }
+        .nav-item:hover { background: #f8f9ff; color: #333; }
+        .nav-item.active { background: #eef0ff; color: #4361ee; font-weight: 600; border-left-color: #4361ee; }
+        .nav-item .nav-icon { font-size: 18px; width: 24px; text-align: center; }
+
+        /* ── 主内容区 ─── */
+        .main-content { flex: 1; min-width: 0; }
+
+        .stat-card { background: #fff; border-radius: 10px; padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+        .stat-card .label { font-size: 13px; color: #888; margin-bottom: 8px; }
+        .stat-card .value { font-size: 28px; font-weight: 700; }
+        .stat-card .value.blue { color: #4361ee; }
+        .stat-card .value.green { color: #27ae60; }
+        .stat-card .value.orange { color: #f39c12; }
+        .stat-card .value.red { color: #e74c3c; }
+
+        .panel { background: #fff; border-radius: 10px; box-shadow: 0 1px 3px rgba(0,0,0,.08); margin-bottom: 24px; }
+        .panel-header { padding: 16px 20px; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; align-items: center; }
+        .panel-header h2 { font-size: 16px; font-weight: 600; }
+        .panel-body { padding: 0; }
+
+        .filter-tabs { display: flex; gap: 4px; }
+        .filter-tab { padding: 6px 14px; border-radius: 6px; border: none; cursor: pointer; font-size: 13px; background: #f0f2f5; color: #666; transition: all .2s; }
+        .filter-tab.active { background: #4361ee; color: #fff; }
+
+        table { width: 100%; border-collapse: collapse; }
+        th { padding: 12px 16px; text-align: left; font-size: 12px; color: #888; font-weight: 600; text-transform: uppercase; letter-spacing: .5px; background: #fafafa; }
+        td { padding: 12px 16px; font-size: 14px; border-top: 1px solid #f0f0f0; }
+        tr:hover td { background: #f8f9ff; }
+
+        .status-badge { display: inline-block; padding: 3px 10px; border-radius: 12px; font-size: 12px; font-weight: 500; }
+        .status-active { background: #e8f5e9; color: #27ae60; }
+        .status-paused { background: #fff3e0; color: #f39c12; }
+        .status-deleted { background: #ffebee; color: #e74c3c; }
+        .status-running { background: #e3f2fd; color: #2196f3; }
+        .status-success { background: #e8f5e9; color: #27ae60; }
+        .status-failed { background: #ffebee; color: #e74c3c; }
+        .status-pending { background: #f5f5f5; color: #888; }
+        .status-online { background: #e8f5e9; color: #27ae60; }
+        .status-offline { background: #ffebee; color: #e74c3c; }
+
+        .actions-cell { display: flex; gap: 6px; }
+
+        /* ── 分页控件 ─── */
+        .pagination { display: flex; justify-content: center; align-items: center; gap: 8px; padding: 16px 20px; border-top: 1px solid #f0f0f0; }
+        .pagination .page-btn { padding: 6px 12px; border: 1px solid #ddd; border-radius: 6px; background: #fff; cursor: pointer; font-size: 13px; color: #555; transition: all .2s; min-width: 36px; text-align: center; }
+        .pagination .page-btn:hover:not(:disabled) { border-color: #4361ee; color: #4361ee; }
+        .pagination .page-btn:disabled { opacity: .4; cursor: not-allowed; }
+        .pagination .page-btn.active { background: #4361ee; color: #fff; border-color: #4361ee; }
+        .pagination .page-info { font-size: 13px; color: #888; margin: 0 8px; }
+
+        /* Modal */
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,.5); z-index: 100; justify-content: center; align-items: center; }
+        .modal-overlay.show { display: flex; }
+        .modal { background: #fff; border-radius: 12px; width: 540px; max-width: 90vw; box-shadow: 0 20px 60px rgba(0,0,0,.2); }
+        .modal-header { padding: 20px 24px; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; align-items: center; }
+        .modal-header h3 { font-size: 18px; font-weight: 600; }
+        .modal-close { background: none; border: none; font-size: 20px; cursor: pointer; color: #888; }
+        .modal-body { padding: 24px; }
+        .modal-footer { padding: 16px 24px; border-top: 1px solid #eee; display: flex; justify-content: flex-end; gap: 10px; }
+
+        .form-group { margin-bottom: 16px; }
+        .form-group label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; color: #555; }
+        .form-group input, .form-group textarea, .form-group select { width: 100%; padding: 10px 12px; border: 1px solid #ddd; border-radius: 6px; font-size: 14px; transition: border-color .2s; }
+        .form-group input:focus, .form-group textarea:focus { outline: none; border-color: #4361ee; }
+        .form-group .hint { font-size: 12px; color: #888; margin-top: 4px; }
+
+        /* 调度设置样式 */
+        .freq-options { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 16px; }
+        .freq-btn { padding: 10px 8px; border: 2px solid #e0e0e0; border-radius: 8px; background: #fff; cursor: pointer; text-align: center; transition: all .2s; }
+        .freq-btn:hover { border-color: #4361ee; }
+        .freq-btn.active { border-color: #4361ee; background: #eef0ff; }
+        .freq-btn .freq-icon { font-size: 20px; margin-bottom: 4px; }
+        .freq-btn .freq-label { font-size: 13px; font-weight: 600; color: #333; }
+        .freq-btn.active .freq-label { color: #4361ee; }
+
+        .time-row { display: flex; gap: 12px; align-items: center; margin-bottom: 12px; }
+        .time-row label { font-size: 13px; font-weight: 600; color: #555; white-space: nowrap; min-width: 70px; }
+        .time-row input[type="number"], .time-row select { padding: 8px 10px; border: 1px solid #ddd; border-radius: 6px; font-size: 14px; }
+        .time-row input[type="number"] { width: 70px; text-align: center; }
+        .time-row select { flex: 1; }
+        .time-row .time-sep { font-size: 18px; font-weight: 700; color: #888; }
+
+        .weekday-grid { display: flex; gap: 6px; flex-wrap: wrap; }
+        .weekday-btn { width: 40px; height: 36px; border: 1.5px solid #ddd; border-radius: 6px; background: #fff; cursor: pointer; font-size: 13px; font-weight: 600; color: #666; transition: all .15s; display: flex; align-items: center; justify-content: center; }
+        .weekday-btn:hover { border-color: #4361ee; }
+        .weekday-btn.active { border-color: #4361ee; background: #4361ee; color: #fff; }
+
+        .cron-preview { background: #f8f9ff; border: 1px dashed #c5cae9; border-radius: 6px; padding: 10px 14px; margin-top: 12px; display: flex; align-items: center; gap: 8px; }
+        .cron-preview code { font-size: 15px; font-weight: 600; color: #4361ee; letter-spacing: 1px; }
+        .cron-preview .cron-desc { font-size: 13px; color: #666; }
+
+        .schedule-section { display: none; }
+        .schedule-section.visible { display: block; }
+
+        .empty-state { text-align: center; padding: 40px; color: #aaa; }
+        .empty-state p { font-size: 14px; margin-top: 8px; }
+
+        .section-title { display: flex; align-items: center; gap: 8px; }
+        .section-title .back-btn { cursor: pointer; color: #4361ee; font-size: 14px; }
+
+        /* 今日执行记录 */
+        .exec-summary { display: flex; gap: 16px; align-items: center; font-size: 13px; color: #666; }
+        .exec-summary .sum-item { display: flex; align-items: center; gap: 4px; }
+        .exec-summary .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+        .exec-summary .dot-success { background: #27ae60; }
+        .exec-summary .dot-failed { background: #e74c3c; }
+        .exec-summary .dot-running { background: #2196f3; }
+        .exec-summary .dot-pending { background: #aaa; }
+        .stat-clickable { cursor: pointer; transition: transform .15s; }
+        .stat-clickable:hover { transform: scale(1.05); }
+        .duration { font-size: 12px; color: #888; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>Task Scheduler</h1>
+        <div class="actions">
+            <span id="nodeInfo" style="font-size:13px;opacity:.7;"></span>
+            <button class="btn btn-primary" onclick="openCreateModal()">+ 新建任务</button>
+        </div>
+    </div>
+
+    <!-- 统计卡片（始终显示在顶部） -->
+    <div class="stats-bar">
+        <div class="stats">
+            <div class="stat-card"><div class="label">总任务数</div><div class="value blue" id="statTotal">0</div></div>
+            <div class="stat-card"><div class="label">活跃任务</div><div class="value green" id="statActive">0</div></div>
+            <div class="stat-card"><div class="label">已暂停</div><div class="value orange" id="statPaused">0</div></div>
+            <div class="stat-card stat-clickable" onclick="switchNav('executions')" title="点击查看今日执行记录"><div class="label">今日执行</div><div class="value red" id="statExec">0</div></div>
+        </div>
+    </div>
+
+    <!-- 侧边栏 + 主内容布局 -->
+    <div class="layout">
+        <!-- 侧边导航栏 -->
+        <div class="sidebar">
+            <div class="sidebar-nav">
+                <div class="nav-title">导航</div>
+                <div class="nav-item active" data-nav="tasks" onclick="switchNav('tasks')">
+                    <span class="nav-icon">📋</span>
+                    <span>任务列表</span>
+                </div>
+                <div class="nav-item" data-nav="executions" onclick="switchNav('executions')">
+                    <span class="nav-icon">📊</span>
+                    <span>执行记录</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 主内容区域 -->
+        <div class="main-content">
+            <!-- 任务列表页 -->
+            <div id="taskListView">
+                <div class="panel">
+                    <div class="panel-header">
+                        <h2>任务列表</h2>
+                        <div class="filter-tabs">
+                            <button class="filter-tab active" onclick="filterTasks(null, this)">全部</button>
+                            <button class="filter-tab" onclick="filterTasks('active', this)">活跃</button>
+                            <button class="filter-tab" onclick="filterTasks('paused', this)">已暂停</button>
+                        </div>
+                    </div>
+                    <div class="panel-body">
+                        <table>
+                            <thead><tr><th>任务名称</th><th>调度规则</th><th>状态</th><th>创建时间</th><th>更新时间</th><th>操作</th></tr></thead>
+                            <tbody id="taskTableBody">
+                                <tr><td colspan="6" class="empty-state"><p>加载中...</p></td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <!-- 任务列表分页 -->
+                    <div class="pagination" id="taskPagination" style="display:none;">
+                        <button class="page-btn" id="taskPrevBtn" onclick="taskPageChange(taskPage - 1)">上一页</button>
+                        <span class="page-info" id="taskPageInfo"></span>
+                        <button class="page-btn" id="taskNextBtn" onclick="taskPageChange(taskPage + 1)">下一页</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 执行记录页 -->
+            <div id="executionsPageView" style="display:none;">
+                <div class="panel">
+                    <div class="panel-header">
+                        <h2>今日执行记录</h2>
+                        <div class="exec-summary" id="execSummary">
+                            <span class="sum-item"><span class="dot dot-success"></span>成功 <strong id="sumSuccess">0</strong></span>
+                            <span class="sum-item"><span class="dot dot-failed"></span>失败 <strong id="sumFailed">0</strong></span>
+                            <span class="sum-item"><span class="dot dot-running"></span>运行中 <strong id="sumRunning">0</strong></span>
+                        </div>
+                    </div>
+                    <div class="panel-body">
+                        <table>
+                            <thead><tr><th>任务名称</th><th>状态</th><th>执行节点</th><th>开始时间</th><th>耗时</th><th>结果</th></tr></thead>
+                            <tbody id="todayExecBody">
+                                <tr><td colspan="6" class="empty-state"><p>加载中...</p></td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <!-- 执行记录分页（前端本地分页） -->
+                    <div class="pagination" id="execPagination" style="display:none;">
+                        <button class="page-btn" id="execPrevBtn" onclick="execPageChange(execPage - 1)">上一页</button>
+                        <span class="page-info" id="execPageInfo"></span>
+                        <button class="page-btn" id="execNextBtn" onclick="execPageChange(execPage + 1)">下一页</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 单任务执行记录详情 -->
+            <div id="executionView" style="display:none;">
+                <div class="panel">
+                    <div class="panel-header">
+                        <div class="section-title">
+                            <span class="back-btn" onclick="showTaskList()">&larr; 返回任务列表</span>
+                            <h2 id="executionTitle">执行记录</h2>
+                        </div>
+                    </div>
+                    <div class="panel-body">
+                        <table>
+                            <thead><tr><th>执行ID</th><th>节点</th><th>状态</th><th>开始时间</th><th>结束时间</th><th>结果</th></tr></thead>
+                            <tbody id="executionTableBody">
+                                <tr><td colspan="6" class="empty-state"><p>加载中...</p></td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 创建任务弹窗 -->
+    <div class="modal-overlay" id="createModal">
+        <div class="modal">
+            <div class="modal-header"><h3>新建定时任务</h3><button class="modal-close" onclick="closeCreateModal()">&times;</button></div>
+            <div class="modal-body">
+                <div class="form-group"><label>任务名称</label><input id="taskName" placeholder="例如：每日邮件通知" /></div>
+                <div class="form-group"><label>任务描述</label><textarea id="taskDesc" rows="2" placeholder="描述任务的用途"></textarea></div>
+
+                <!-- 频率选择 -->
+                <div class="form-group">
+                    <label>执行频率</label>
+                    <div class="freq-options">
+                        <div class="freq-btn" data-freq="minute" onclick="selectFreq('minute', this)"><div class="freq-icon">⏱</div><div class="freq-label">每隔几分</div></div>
+                        <div class="freq-btn" data-freq="hourly" onclick="selectFreq('hourly', this)"><div class="freq-icon">🕐</div><div class="freq-label">每小时</div></div>
+                        <div class="freq-btn active" data-freq="daily" onclick="selectFreq('daily', this)"><div class="freq-icon">📅</div><div class="freq-label">每天</div></div>
+                        <div class="freq-btn" data-freq="weekly" onclick="selectFreq('weekly', this)"><div class="freq-icon">📆</div><div class="freq-label">每周</div></div>
+                        <div class="freq-btn" data-freq="monthly" onclick="selectFreq('monthly', this)"><div class="freq-icon">🗓</div><div class="freq-label">每月</div></div>
+                        <div class="freq-btn" data-freq="custom" onclick="selectFreq('custom', this)"><div class="freq-icon">⚙️</div><div class="freq-label">自定义</div></div>
+                    </div>
+                </div>
+
+                <!-- 每隔几分钟 -->
+                <div id="secMinute" class="schedule-section visible">
+                    <div class="time-row">
+                        <label>每隔</label>
+                        <input type="number" id="intervalMin" value="5" min="1" max="59" onchange="buildCron()" />
+                        <label>分钟执行一次</label>
+                    </div>
+                </div>
+
+                <!-- 每小时 -->
+                <div id="secHourly" class="schedule-section">
+                    <div class="time-row">
+                        <label>在第</label>
+                        <input type="number" id="hourlyMinute" value="0" min="0" max="59" onchange="buildCron()" />
+                        <label>分钟执行</label>
+                    </div>
+                </div>
+
+                <!-- 每天 -->
+                <div id="secDaily" class="schedule-section">
+                    <div class="time-row">
+                        <label>执行时间</label>
+                        <input type="number" id="dailyHour" value="9" min="0" max="23" onchange="buildCron()" />
+                        <span class="time-sep">:</span>
+                        <input type="number" id="dailyMinute" value="0" min="0" max="59" onchange="buildCron()" />
+                    </div>
+                </div>
+
+                <!-- 每周 -->
+                <div id="secWeekly" class="schedule-section">
+                    <div class="time-row">
+                        <label>执行时间</label>
+                        <input type="number" id="weeklyHour" value="9" min="0" max="23" onchange="buildCron()" />
+                        <span class="time-sep">:</span>
+                        <input type="number" id="weeklyMinute" value="0" min="0" max="59" onchange="buildCron()" />
+                    </div>
+                    <div class="form-group" style="margin-top:8px">
+                        <label>选择星期</label>
+                        <div class="weekday-grid">
+                            <div class="weekday-btn" data-dow="1" onclick="toggleWeekday(this)">一</div>
+                            <div class="weekday-btn" data-dow="2" onclick="toggleWeekday(this)">二</div>
+                            <div class="weekday-btn" data-dow="3" onclick="toggleWeekday(this)">三</div>
+                            <div class="weekday-btn" data-dow="4" onclick="toggleWeekday(this)">四</div>
+                            <div class="weekday-btn" data-dow="5" onclick="toggleWeekday(this)">五</div>
+                            <div class="weekday-btn active" data-dow="6" onclick="toggleWeekday(this)">六</div>
+                            <div class="weekday-btn active" data-dow="0" onclick="toggleWeekday(this)">日</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 每月 -->
+                <div id="secMonthly" class="schedule-section">
+                    <div class="time-row">
+                        <label>每月第</label>
+                        <input type="number" id="monthlyDay" value="1" min="1" max="31" onchange="buildCron()" />
+                        <label>日</label>
+                    </div>
+                    <div class="time-row">
+                        <label>执行时间</label>
+                        <input type="number" id="monthlyHour" value="9" min="0" max="23" onchange="buildCron()" />
+                        <span class="time-sep">:</span>
+                        <input type="number" id="monthlyMinute" value="0" min="0" max="59" onchange="buildCron()" />
+                    </div>
+                </div>
+
+                <!-- 自定义 Cron -->
+                <div id="secCustom" class="schedule-section">
+                    <div class="form-group" style="margin-bottom:0">
+                        <input id="customCron" placeholder="*/5 * * * *" oninput="buildCron()" />
+                        <div class="hint">格式：分 时 日 月 周 &nbsp; 例如：0 9 * * * 表示每天9:00</div>
+                    </div>
+                </div>
+
+                <!-- Cron 预览 -->
+                <div class="cron-preview">
+                    <span class="cron-desc">生成的调度规则：</span>
+                    <code id="cronPreview">0 9 * * *</code>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline" onclick="closeCreateModal()">取消</button>
+                <button class="btn btn-primary" onclick="createTask()">创建</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API = '/api/v1';
+        let currentFilter = null;
+        let currentTaskId = null;
+
+        // ── 导航状态 ────────────────────────────────
+        let currentNav = 'tasks';  // 'tasks' | 'executions'
+
+        // ── 任务列表分页状态 ────────────────────────
+        let taskPage = 1;
+        const taskPageSize = 10;
+        let taskTotal = 0;
+
+        // ── 执行记录分页状态（前端本地分页） ────────
+        let execPage = 1;
+        const execPageSize = 10;
+        let execAllItems = [];
+
+        // ── 侧边导航切换 ────────────────────────────
+        function switchNav(nav) {
+            currentNav = nav;
+            // 更新导航高亮
+            document.querySelectorAll('.nav-item').forEach(item => {
+                item.classList.toggle('active', item.dataset.nav === nav);
+            });
+            // 切换主内容区域
+            if (nav === 'tasks') {
+                document.getElementById('taskListView').style.display = '';
+                document.getElementById('executionsPageView').style.display = 'none';
+                document.getElementById('executionView').style.display = 'none';
+            } else if (nav === 'executions') {
+                document.getElementById('taskListView').style.display = 'none';
+                document.getElementById('executionsPageView').style.display = '';
+                document.getElementById('executionView').style.display = 'none';
+            }
+        }
+
+        // ── 初始化 ──────────────────────────────────────
+        async function init() {
+            await Promise.all([loadTasks(), loadStats(), loadTodayExecutions()]);
+        }
+
+        // ── 今日执行记录 ────────────────────────────────
+        async function loadTodayExecutions() {
+            try {
+                const resp = await fetch(`${API}/executions/today`);
+                const data = await resp.json();
+
+                // 更新统计卡片
+                document.getElementById('statExec').textContent = data.total || 0;
+                document.getElementById('sumSuccess').textContent = data.success_count || 0;
+                document.getElementById('sumFailed').textContent = data.failed_count || 0;
+                document.getElementById('sumRunning').textContent = data.running_count || 0;
+
+                // 缓存全部数据用于前端分页
+                execAllItems = data.items || [];
+
+                // 渲染当前页
+                renderExecPage();
+            } catch (err) {
+                console.error('Failed to load today executions:', err);
+            }
+        }
+
+        // ── 执行记录前端分页渲染 ────────────────────────
+        function renderExecPage() {
+            const totalItems = execAllItems.length;
+            const totalPages = Math.max(1, Math.ceil(totalItems / execPageSize));
+
+            // 校正页码
+            if (execPage > totalPages) execPage = totalPages;
+            if (execPage < 1) execPage = 1;
+
+            const start = (execPage - 1) * execPageSize;
+            const end = start + execPageSize;
+            const pageItems = execAllItems.slice(start, end);
+
+            const tbody = document.getElementById('todayExecBody');
+
+            if (totalItems === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" class="empty-state"><p>今日暂无执行记录</p></td></tr>';
+            } else {
+                tbody.innerHTML = pageItems.map(e => `
+                    <tr>
+                        <td><strong>${esc(e.task_name)}</strong></td>
+                        <td><span class="status-badge status-${e.status}">${statusLabel(e.status)}</span></td>
+                        <td>${esc(e.node_id)}</td>
+                        <td>${fmtTime(e.started_at)}</td>
+                        <td class="duration">${fmtDuration(e.duration_seconds)}</td>
+                        <td>${e.error_message ? `<span style="color:#e74c3c">${esc(e.error_message)}</span>` : esc(e.result)}</td>
+                    </tr>
+                `).join('');
+            }
+
+            // 更新分页控件
+            const paginationEl = document.getElementById('execPagination');
+            if (totalItems > execPageSize) {
+                paginationEl.style.display = 'flex';
+                document.getElementById('execPrevBtn').disabled = execPage <= 1;
+                document.getElementById('execNextBtn').disabled = execPage >= totalPages;
+                document.getElementById('execPageInfo').textContent = `${execPage} / ${totalPages}`;
+            } else {
+                paginationEl.style.display = 'none';
+            }
+        }
+
+        function execPageChange(page) {
+            const totalPages = Math.max(1, Math.ceil(execAllItems.length / execPageSize));
+            if (page < 1 || page > totalPages) return;
+            execPage = page;
+            renderExecPage();
+        }
+
+        function fmtDuration(seconds) {
+            if (seconds == null || seconds === undefined) return '-';
+            if (seconds < 1) return `${Math.round(seconds * 1000)}ms`;
+            if (seconds < 60) return `${seconds.toFixed(1)}s`;
+            const m = Math.floor(seconds / 60);
+            const s = Math.round(seconds % 60);
+            return `${m}m ${s}s`;
+        }
+
+        // ── 任务列表 ────────────────────────────────────
+        async function loadTasks() {
+            let url = `${API}/tasks?limit=${taskPageSize}&offset=${(taskPage - 1) * taskPageSize}`;
+            if (currentFilter) url += `&status=${currentFilter}`;
+
+            const resp = await fetch(url);
+            const data = await resp.json();
+            taskTotal = data.total || 0;
+
+            const tbody = document.getElementById('taskTableBody');
+            if (!data.items || data.items.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" class="empty-state"><p>暂无任务</p></td></tr>';
+            } else {
+                tbody.innerHTML = data.items.map(t => `
+                    <tr>
+                        <td><strong>${esc(t.name)}</strong><br><small style="color:#888">${esc(t.description)}</small></td>
+                        <td><code style="font-size:12px;color:#666">${esc(t.cron_expression)}</code><br><small style="color:#4361ee">${cronToChinese(t.cron_expression)}</small></td>
+                        <td><span class="status-badge status-${t.status}">${statusLabel(t.status)}</span></td>
+                        <td>${fmtTime(t.created_at)}</td>
+                        <td>${fmtTime(t.updated_at)}</td>
+                        <td>
+                            <div class="actions-cell">
+                                ${t.status === 'active' ? `<button class="btn btn-warning btn-sm" onclick="pauseTask('${t.id}')">暂停</button>` : ''}
+                                ${t.status === 'paused' ? `<button class="btn btn-success btn-sm" onclick="resumeTask('${t.id}')">恢复</button>` : ''}
+                                <button class="btn btn-primary btn-sm" onclick="triggerTask('${t.id}')">触发</button>
+                                <button class="btn btn-outline btn-sm" onclick="showExecutions('${t.id}', '${esc(t.name)}')">记录</button>
+                                <button class="btn btn-danger btn-sm" onclick="deleteTask('${t.id}', '${esc(t.name)}')">删除</button>
+                            </div>
+                        </td>
+                    </tr>
+                `).join('');
+            }
+
+            // 更新分页控件
+            const totalPages = Math.max(1, Math.ceil(taskTotal / taskPageSize));
+            const paginationEl = document.getElementById('taskPagination');
+            if (taskTotal > taskPageSize) {
+                paginationEl.style.display = 'flex';
+                document.getElementById('taskPrevBtn').disabled = taskPage <= 1;
+                document.getElementById('taskNextBtn').disabled = taskPage >= totalPages;
+                document.getElementById('taskPageInfo').textContent = `${taskPage} / ${totalPages}`;
+            } else {
+                paginationEl.style.display = 'none';
+            }
+        }
+
+        function taskPageChange(page) {
+            const totalPages = Math.max(1, Math.ceil(taskTotal / taskPageSize));
+            if (page < 1 || page > totalPages) return;
+            taskPage = page;
+            loadTasks();
+        }
+
+        async function loadStats() {
+            const [all, active, paused] = await Promise.all([
+                fetch(`${API}/tasks`).then(r => r.json()),
+                fetch(`${API}/tasks?status=active`).then(r => r.json()),
+                fetch(`${API}/tasks?status=paused`).then(r => r.json()),
+            ]);
+            document.getElementById('statTotal').textContent = all.total || 0;
+            document.getElementById('statActive').textContent = active.total || 0;
+            document.getElementById('statPaused').textContent = paused.total || 0;
+
+            // 节点信息
+            try {
+                const nodes = await fetch(`${API}/nodes`).then(r => r.json());
+                const online = nodes.filter(n => n.status === 'online').length;
+                document.getElementById('nodeInfo').textContent = `在线节点: ${online}/${nodes.length}`;
+            } catch {}
+        }
+
+        function filterTasks(status, btn) {
+            currentFilter = status;
+            taskPage = 1;  // 切换筛选时重置到第一页
+            document.querySelectorAll('.filter-tab').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            loadTasks();
+        }
+
+        // ── 执行记录（单任务详情） ────────────────────
+        async function showExecutions(taskId, taskName) {
+            currentTaskId = taskId;
+            // 隐藏任务列表和执行记录页，显示单任务执行详情
+            document.getElementById('taskListView').style.display = 'none';
+            document.getElementById('executionsPageView').style.display = 'none';
+            document.getElementById('executionView').style.display = 'block';
+            document.getElementById('executionTitle').textContent = `${taskName} - 执行记录`;
+
+            const resp = await fetch(`${API}/tasks/${taskId}/executions?limit=50`);
+            const data = await resp.json();
+            const tbody = document.getElementById('executionTableBody');
+            if (!data.items || data.items.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" class="empty-state"><p>暂无执行记录</p></td></tr>';
+                return;
+            }
+            tbody.innerHTML = data.items.map(e => `
+                <tr>
+                    <td><code>${e.id.slice(0,8)}...</code></td>
+                    <td>${esc(e.node_id)}</td>
+                    <td><span class="status-badge status-${e.status}">${statusLabel(e.status)}</span></td>
+                    <td>${fmtTime(e.started_at)}</td>
+                    <td>${fmtTime(e.finished_at)}</td>
+                    <td>${e.error_message ? `<span style="color:#e74c3c">${esc(e.error_message)}</span>` : esc(e.result)}</td>
+                </tr>
+            `).join('');
+        }
+
+        function showTaskList() {
+            // 返回到当前导航对应的页面
+            switchNav(currentNav);
+        }
+
+        // ── 调度设置逻辑 ──────────────────────────────
+        let currentFreq = 'daily';
+
+        function selectFreq(freq, btn) {
+            currentFreq = freq;
+            document.querySelectorAll('.freq-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            document.querySelectorAll('.schedule-section').forEach(s => s.classList.remove('visible'));
+            const secMap = {minute:'secMinute', hourly:'secHourly', daily:'secDaily', weekly:'secWeekly', monthly:'secMonthly', custom:'secCustom'};
+            document.getElementById(secMap[freq]).classList.add('visible');
+            buildCron();
+        }
+
+        function toggleWeekday(btn) {
+            btn.classList.toggle('active');
+            buildCron();
+        }
+
+        function getSelectedWeekdays() {
+            return [...document.querySelectorAll('.weekday-btn.active')].map(b => b.dataset.dow).sort().join(',');
+        }
+
+        function pad(n) { return String(n).padStart(2, '0'); }
+
+        function buildCron() {
+            let cron = '';
+            switch(currentFreq) {
+                case 'minute': {
+                    const m = parseInt(document.getElementById('intervalMin').value) || 5;
+                    cron = `*/${m} * * * *`;
+                    break;
+                }
+                case 'hourly': {
+                    const m = parseInt(document.getElementById('hourlyMinute').value) || 0;
+                    cron = `${m} * * * *`;
+                    break;
+                }
+                case 'daily': {
+                    const h = parseInt(document.getElementById('dailyHour').value) || 9;
+                    const m = parseInt(document.getElementById('dailyMinute').value) || 0;
+                    cron = `${m} ${h} * * *`;
+                    break;
+                }
+                case 'weekly': {
+                    const h = parseInt(document.getElementById('weeklyHour').value) || 9;
+                    const m = parseInt(document.getElementById('weeklyMinute').value) || 0;
+                    const days = getSelectedWeekdays() || '0';
+                    cron = `${m} ${h} * * ${days}`;
+                    break;
+                }
+                case 'monthly': {
+                    const d = parseInt(document.getElementById('monthlyDay').value) || 1;
+                    const h = parseInt(document.getElementById('monthlyHour').value) || 9;
+                    const m = parseInt(document.getElementById('monthlyMinute').value) || 0;
+                    cron = `${m} ${h} ${d} * *`;
+                    break;
+                }
+                case 'custom': {
+                    cron = document.getElementById('customCron').value.trim();
+                    break;
+                }
+            }
+            document.getElementById('cronPreview').textContent = cron || '* * * * *';
+            return cron;
+        }
+
+        // ── 全量刷新 ─────────────────────────────────
+        async function refreshAll() {
+            await Promise.all([loadTasks(), loadStats(), loadTodayExecutions()]);
+        }
+
+        // ── 操作 ────────────────────────────────────────
+        async function createTask() {
+            const name = document.getElementById('taskName').value.trim();
+            const desc = document.getElementById('taskDesc').value.trim();
+            const cron = buildCron();
+            if (!name || !cron) { alert('请填写任务名称'); return; }
+            const resp = await fetch(`${API}/tasks`, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({name, description: desc, cron_expression: cron}),
+            });
+            if (resp.ok) {
+                closeCreateModal();
+                taskPage = 1;  // 创建后回到第一页
+                await refreshAll();
+            }
+        }
+
+        async function pauseTask(id) {
+            const resp = await fetch(`${API}/tasks/${id}/pause`, {method: 'POST'});
+            if (resp.ok) await refreshAll();
+        }
+
+        async function resumeTask(id) {
+            const resp = await fetch(`${API}/tasks/${id}/resume`, {method: 'POST'});
+            if (resp.ok) await refreshAll();
+        }
+
+        async function triggerTask(id) {
+            const resp = await fetch(`${API}/tasks/${id}/trigger`, {method: 'POST'});
+            if (resp.ok) {
+                alert('任务已触发');
+                await refreshAll();
+            }
+        }
+
+        async function deleteTask(id, name) {
+            if (!confirm(`确定删除任务 "${name}" 吗？`)) return;
+            const resp = await fetch(`${API}/tasks/${id}`, {method: 'DELETE'});
+            if (resp.ok) {
+                // 删除后如果当前页已无数据，回到上一页
+                const totalPages = Math.max(1, Math.ceil((taskTotal - 1) / taskPageSize));
+                if (taskPage > totalPages) taskPage = totalPages;
+                await refreshAll();
+            }
+        }
+
+        // ── 弹窗 ────────────────────────────────────────
+        function openCreateModal() {
+            document.getElementById('taskName').value = '';
+            document.getElementById('taskDesc').value = '';
+            // 重置为"每天"模式
+            selectFreq('daily', document.querySelector('.freq-btn[data-freq="daily"]'));
+            document.getElementById('createModal').classList.add('show');
+        }
+        function closeCreateModal() {
+            document.getElementById('createModal').classList.remove('show');
+        }
+
+        // ── 工具函数 ────────────────────────────────────
+        function esc(s) { const d = document.createElement('div'); d.textContent = s || ''; return d.innerHTML; }
+        function statusLabel(s) { return {active:'活跃', paused:'已暂停', deleted:'已删除', running:'运行中', success:'成功', failed:'失败', pending:'等待中', online:'在线', offline:'离线'}[s] || s; }
+        function fmtTime(t) { if (!t) return '-'; return new Date(t).toLocaleString('zh-CN'); }
+
+        function cronToChinese(cron) {
+            if (!cron) return '';
+            const parts = cron.trim().split(/\s+/);
+            if (parts.length !== 5) return cron;
+            const [min, hour, day, month, dow] = parts;
+            const dayNames = {0:'日',1:'一',2:'二',3:'三',4:'四',5:'五',6:'六',7:'日'};
+
+            // 每隔N分钟
+            if (min.startsWith('*/') && hour === '*' && day === '*' && month === '*' && dow === '*') {
+                return `每隔 ${min.slice(2)} 分钟`;
+            }
+            // 每小时第N分钟
+            if (!min.includes('*') && hour === '*' && day === '*' && month === '*' && dow === '*') {
+                return `每小时第 ${min} 分钟`;
+            }
+            // 每天
+            if (!min.includes('*') && !hour.includes('*') && day === '*' && month === '*' && dow === '*') {
+                return `每天 ${pad(hour)}:${pad(min)}`;
+            }
+            // 每周
+            if (!min.includes('*') && !hour.includes('*') && day === '*' && month === '*' && dow !== '*') {
+                const days = dow.split(',').map(d => dayNames[d] || d).join('、');
+                return `每星期${days} ${pad(hour)}:${pad(min)}`;
+            }
+            // 每月
+            if (!min.includes('*') && !hour.includes('*') && day !== '*' && month === '*' && dow === '*') {
+                return `每月第 ${day} 天 ${pad(hour)}:${pad(min)}`;
+            }
+            return cron;
+        }
+
+        init();
+        setInterval(() => { loadTasks(); loadStats(); loadTodayExecutions(); }, 10000);
+    </script>
+</body>
+</html>

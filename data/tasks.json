@@ -1,0 +1,65 @@
+{
+  "tasks": [
+    {
+      "id": "0e148f0f-6043-4955-af68-0e6e2296dcc4",
+      "name": "每日邮件通知",
+      "description": "每天9点发送邮件",
+      "cron_expression": "0 9 * * *",
+      "status": "active",
+      "locked_by": null,
+      "locked_at": null,
+      "created_at": "2026-05-16T15:47:48.929582",
+      "updated_at": "2026-05-16T15:47:48.929593"
+    }
+  ],
+  "executions": [
+    {
+      "id": "1a3da26a-538c-413d-94e1-46473ff99b80",
+      "task_id": "0e148f0f-6043-4955-af68-0e6e2296dcc4",
+      "node_id": "DESKTOP-VFUUL3D",
+      "status": "success",
+      "started_at": "2026-05-16T15:48:00.824773",
+      "finished_at": "2026-05-16T15:48:00.924919",
+      "result": "Task '每日邮件通知' executed successfully on node DESKTOP-VFUUL3D",
+      "error_message": ""
+    },
+    {
+      "id": "ea43c9bc-abab-4b00-ba06-7f73769e377b",
+      "task_id": "0e148f0f-6043-4955-af68-0e6e2296dcc4",
+      "node_id": "DESKTOP-VFUUL3D",
+      "status": "success",
+      "started_at": "2026-05-16T15:52:52.551592",
+      "finished_at": "2026-05-16T15:52:52.651867",
+      "result": "Task '每日邮件通知' executed successfully on node DESKTOP-VFUUL3D",
+      "error_message": ""
+    },
+    {
+      "id": "ed21209e-8e50-4134-9d62-185e2a458a66",
+      "task_id": "0e148f0f-6043-4955-af68-0e6e2296dcc4",
+      "node_id": "DESKTOP-VFUUL3D",
+      "status": "success",
+      "started_at": "2026-05-16T15:53:14.765290",
+      "finished_at": "2026-05-16T15:53:14.866441",
+      "result": "Task '每日邮件通知' executed successfully on node DESKTOP-VFUUL3D",
+      "error_message": ""
+    },
+    {
+      "id": "07b7fc02-66f1-47e8-a822-86ba2f141b15",
+      "task_id": "0e148f0f-6043-4955-af68-0e6e2296dcc4",
+      "node_id": "DESKTOP-VFUUL3D",
+      "status": "success",
+      "started_at": "2026-05-16T16:16:52.143823",
+      "finished_at": "2026-05-16T16:16:52.243829",
+      "result": "Task '每日邮件通知' executed successfully on node DESKTOP-VFUUL3D",
+      "error_message": ""
+    }
+  ],
+  "nodes": [
+    {
+      "id": "DESKTOP-VFUUL3D",
+      "ip_address": "127.0.0.1",
+      "status": "online",
+      "last_heartbeat": "2026-05-16T16:18:05.663187"
+    }
+  ]
+}
